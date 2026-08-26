@@ -8,7 +8,8 @@ int fd;
  * release memory and other cleanups
  */
 void loader_cleanup() {
-  
+  free(ehdr);
+  free(phdr);   // Details for teammate --- as of now only these from mem need cleanup
 }
 
 /*
@@ -16,7 +17,7 @@ void loader_cleanup() {
  */
 void load_and_run_elf(char** exe) {
   fd = open(argv[1], O_RDONLY);
-  
+  // If fd<0 that shows error
   if(fd<0){
     perror("open failed");
     exit(EXIT_FAILURE);
