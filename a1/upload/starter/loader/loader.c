@@ -16,6 +16,11 @@ void loader_cleanup() {
  */
 void load_and_run_elf(char** exe) {
   fd = open(argv[1], O_RDONLY);
+  
+  if(fd<0){
+    perror("open failed");
+    exit(EXIT_FAILURE);
+  }
   // 1. Load entire binary content into the memory from the ELF file.
   // 2. Iterate through the PHDR table and find the section of PT_LOAD 
   //    type that contains the address of the entrypoint method in fib.c
