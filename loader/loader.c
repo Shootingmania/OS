@@ -19,10 +19,30 @@ void load_and_run_elf(char** exe) {
   fd = open(argv[1], O_RDONLY);
   // If fd<0 that shows error
   if(fd<0){
-    perror("open failed");
+    printf("open failed");
     exit(EXIT_FAILURE);
   }
   // 1. Load entire binary content into the memory from the ELF file.
+  ehdr = (Elf32_Ehdr*)malloc(sizeof(Elf32_Ehdr)); // Creating memeory for ehdr which will store the binary contents
+  int read_res = read(fd,ehdr,sizeof(Elf32_Ehdr));  // fd is file descriptor, ehdr is where we will store the data and the third parameter is the maximum bytes to be read 
+  if(read_res<1){
+    printf("File reading error");
+    exit(EXIT_FAILURE);  //Error Handling;
+  }
+  //Reading ELF program header
+  //lseek goes to the offset from where the file is to be read, since we want the program headers we start reading from starting offset e_phoff
+  phdr=(Elf32_Phdr*)malloc(sizeof(Elf32_Phdr));
+  int lseek_res = lseek(fd,ehdr->e_phoff,SEEK_SET); 
+  if(lseek_res<0){
+    printf("File reading error");
+    exit(EXIT_FAILURE);  //Error Handling;
+  }
+  // we are reading and storing the data to phdr and since we have to store all the program counters we multiply the size needed with the number of program counters
+  read_res=read(fd,phdr,sizeof(Elf32_Phdr)*ehdr->e_phnum);
+  if(read_res<0){
+    printf("File reading error");
+    exit(EXIT_FAILURE);  //Error Handling;
+  }
   // 2. Iterate through the PHDR table and find the section of PT_LOAD 
   //    type that contains the address of the entrypoint method in fib.c
   // 3. Allocate memory of the size "p_memsz" using mmap function 
