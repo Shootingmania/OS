@@ -60,6 +60,28 @@ void load_and_run_elf(char** exe) {
   }
   // 3. Allocate memory of the size "p_memsz" using mmap function 
   //    and then copy the segment content
+
+  void *virtual_mem=mmap(NULL,ptr_phdr->p_memsz,PROT_READ | PROT_WRITE | PROT_EXEC,MAP_PRIVATE | MAP_ANONYMOUS,-1,0);
+  if(virtual_mem ==  MAP_FAILED)
+  {
+      perror("mmap failed");
+      exit(1);
+  }
+  lseek_res=lseek(fd, ptr_phdr->p_offset, SEEK_SET);
+  if(lseek_res<0)
+  {
+      perror("lseek failed");
+      exit(1);
+  }
+
+  read_res=read(fd, virtual_mem, ptr_phdr->p_memsz);
+  if (read_res<0){
+    printf("Error reading the file\n");
+    exit(1);
+  }
+
+
+
   // 4. Navigate to the entrypoint address into the segment loaded in the memory in above step
   // 5. Typecast the address to that of function pointer matching "_start" method in fib.c.
   // 6. Call the "_start" method and print the value returned from the "_start"
