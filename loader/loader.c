@@ -83,7 +83,13 @@ void load_and_run_elf(char** exe) {
 
 
   // 4. Navigate to the entrypoint address into the segment loaded in the memory in above step
+
+  void *entrypoint_addr=(void *)((virtual_mem)+(ehdr->e_entry - ptr_phdr->p_vaddr));
+
   // 5. Typecast the address to that of function pointer matching "_start" method in fib.c.
+
+  int (*_start)(void)=(int (*)(void))entrypoint_addr;
+  
   // 6. Call the "_start" method and print the value returned from the "_start"
   int result = _start();
   printf("User _start return value = %d\n",result);
