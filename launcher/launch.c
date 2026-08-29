@@ -1,4 +1,50 @@
 #include "loader.h"
+#include <stdbool.h>
+
+// checking if the elf is valid or not
+bool checkelffile(char *exe ){
+  bool res;
+  int fd = open(exe,O_RDONLY);
+  if(fd<0){
+    printf("Error opening the file");
+    return false;
+  }
+
+  Elf32_Ehdr *ehdr = malloc(sizeof(Elf32_Ehdr));
+  if(ehdr==NULL){
+    printf("Malloc Error");
+    close(fd);
+    return false;
+  }
+
+  int read_result = read(fd,ehdr,sizeof(Elf32_Ehdr));
+  if(read_result<0){
+    printf("Error reading the file")
+      close(fd);
+      free(ehdr);
+      return false;
+    }
+
+  if (ehdr->e_ident[EI_MAG0] != ELFMAG0 || ehdr->e_ident[EI_MAG1] != ELFMAG1 || ehdr->e_ident[EI_MAG2] != ELFMAG2 || ehdr->e_ident[EI_MAG3] != ELFMAG3) {
+        close(fd);
+        free(ehdr);
+        return false;
+    }
+
+    if (ehdr->e_ident[EI_CLASS] != ELFCLASS32) {
+        printf("ELF file is not 32 bit");
+        close(fd);
+        free(ehdr);
+        return false;
+    }
+
+    close(fd);
+    free(ehdr);
+
+    return true;
+
+}
+
 
 int main(int argc, char** argv) 
 {
@@ -7,6 +53,11 @@ int main(int argc, char** argv)
     exit(1);
   }
   // 1. carry out necessary checks on the input ELF file
+  bool checkelffile_res = checkelffile(&argv[1]);
+  if (checkelffile_res == false){
+    printf("Not a valid ELF file\n");
+    exit(1);
+  }
   // 2. passing it to the loader for carrying out the loading/execution
   load_and_run_elf(argv[1]);
   // 3. invoke the cleanup routine inside the loader  
