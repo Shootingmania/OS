@@ -93,4 +93,10 @@ void load_and_run_elf(char* exe) {
   // 6. Call the "_start" method and print the value returned from the "_start"
   int result = _start();
   printf("User _start return value = %d\n",result);
+
+  if(munmap(virtual_mem, ptr_phdr->p_memsz)<0){
+    printf("Unmapping Error");
+  }
+
+  close(fd);
 }
