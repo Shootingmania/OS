@@ -61,8 +61,8 @@ void load_and_run_elf(char* exe) {
   // 3. Allocate memory of the size "p_memsz" using mmap function 
   //    and then copy the segment content
 
-  void *virtual_mem=mmap(NULL,ptr_phdr->p_memsz,PROT_READ | PROT_WRITE | PROT_EXEC,MAP_PRIVATE | MAP_ANONYMOUS,-1,0);
-  if(virtual_mem ==  MAP_FAILED)
+  void *virtual_mem=mmap(NULL,ptr_phdr->p_memsz,PROT_READ | PROT_WRITE | PROT_EXEC,MAP_PRIVATE | MAP_ANONYMOUS,-1,0); 
+  if(virtual_mem ==  MAP_FAILED) 
   {
       perror("mmap failed");
       exit(1);
@@ -95,8 +95,8 @@ void load_and_run_elf(char* exe) {
   printf("User _start return value = %d\n",result);
 
   if(munmap(virtual_mem, ptr_phdr->p_memsz)<0){
-    printf("Unmapping Error");
+    printf("Unmapping Error");       // releasing the virtual_mem memory
   }
 
-  close(fd);
+  close(fd); // closing the file descriptor
 }

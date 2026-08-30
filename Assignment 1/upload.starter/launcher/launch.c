@@ -6,20 +6,20 @@ bool checkelffile(char *exe ){
   bool res;
   int fd = open(exe,O_RDONLY);
   if(fd<0){
-    printf("Error opening the file");
+    printf("Error opening the file");  // checking if ELF file is opening or not
     return false;
   }
 
   Elf32_Ehdr *ehdr = malloc(sizeof(Elf32_Ehdr));
   if(ehdr==NULL){
-    printf("Malloc Error");
+    printf("Malloc Error");      // checking if memory is allocated in the heap or not
     close(fd);
     return false;
   }
 
   int read_result = read(fd,ehdr,sizeof(Elf32_Ehdr));
   if(read_result<0){
-    printf("Error reading the file");
+    printf("Error reading the file");   // checking if there's any problem in reading the file
       close(fd);
       free(ehdr);
       return false;
@@ -27,13 +27,13 @@ bool checkelffile(char *exe ){
 
   if (ehdr->e_ident[EI_MAG0] != ELFMAG0 || ehdr->e_ident[EI_MAG1] != ELFMAG1 || ehdr->e_ident[EI_MAG2] != ELFMAG2 || ehdr->e_ident[EI_MAG3] != ELFMAG3) {
         close(fd);
-        free(ehdr);
+        free(ehdr);        // To check if the file is an ELF file
         return false;
     }
 
     if (ehdr->e_ident[EI_CLASS] != ELFCLASS32) {
         printf("ELF file is not 32 bit");
-        close(fd);
+        close(fd);                         // Checking if the ELF file is 32 bit
         free(ehdr);
         return false;
     }
