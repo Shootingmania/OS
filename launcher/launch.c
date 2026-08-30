@@ -1,4 +1,4 @@
-#include "loader.h"
+#include "../loader/loader.h"
 #include <stdbool.h>
 
 // checking if the elf is valid or not
@@ -19,7 +19,7 @@ bool checkelffile(char *exe ){
 
   int read_result = read(fd,ehdr,sizeof(Elf32_Ehdr));
   if(read_result<0){
-    printf("Error reading the file")
+    printf("Error reading the file");
       close(fd);
       free(ehdr);
       return false;
@@ -53,7 +53,7 @@ int main(int argc, char** argv)
     exit(1);
   }
   // 1. carry out necessary checks on the input ELF file
-  bool checkelffile_res = checkelffile(&argv[1]);
+  bool checkelffile_res = checkelffile(argv[1]);
   if (checkelffile_res == false){
     printf("Not a valid ELF file\n");
     exit(1);

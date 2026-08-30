@@ -31,7 +31,7 @@ void load_and_run_elf(char* exe) {
   }
   //Reading ELF program header
   //lseek goes to the offset from where the file is to be read, since we want the program headers we start reading from starting offset e_phoff
-  phdr=(Elf32_Phdr*)malloc(sizeof(Elf32_Phdr));
+  phdr=(Elf32_Phdr*)malloc(sizeof(Elf32_Phdr)*ehdr->e_phnum);
   int lseek_res = lseek(fd,ehdr->e_phoff,SEEK_SET); 
   if(lseek_res<0){
     printf("File reading error");
