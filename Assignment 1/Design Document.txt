@@ -1,0 +1,16 @@
+Assignment --> SimpleLoader: An ELF Loader in C from Scratch
+Group ID --> 5 
+Team Members --> Aaradhy Tiwari(2025008)
+		 Archit Verma(2025091)
+GitHub Repo link --> https://github.com/Shootingmania/OS-Assignment
+
+Memebrs Contribution -->
+			Aaradhy Tiwari --> Implemented Launcher , read the binary file , Saved the file content in heap, Error Handling
+			Archit Verma --> Made Makefiles , Program header implementation and calling the start function , Error handling
+
+References --> Lecture Slides
+	       https://wiki.osdev.org/ELF_Tutorial
+	       https://man7.org/linux/man-pages/man2/lseek.2.html
+	       https://man7.org/linux/man-pages/man2/mmap.2.html
+
+Implementation --> Firstly the loader reads the ELF header file and copy the binary content in the heap and then it reads the program header from e_phoff in the header file then we iterate the program header to find the part which should be loaded inside the memory and has the e_entry which is the enrty point of the program and that header is mapped to memory. Then we go to the to the e_entry and then typecast the segment into _start method and call it  
