@@ -13,4 +13,11 @@ References --> Lecture Slides
 	       https://man7.org/linux/man-pages/man2/lseek.2.html
 	       https://man7.org/linux/man-pages/man2/mmap.2.html
 
-Implementation --> Firstly the loader reads the ELF header file and copy the binary content in the heap and then it reads the program header from e_phoff in the header file then we iterate the program header to find the part which should be loaded inside the memory and has the e_entry which is the enrty point of the program and that header is mapped to memory. Then we go to the to the e_entry and then typecast the segment into _start method and call it  
+Implementation --> Firstly the loader reads the ELF header file and copy the binary content in the heap and then it reads the program header from e_phoff in the header file then we iterate the program header to find the part which should be loaded inside the memory and has the e_entry which is the enrty point of the program and that header is mapped to memory. Then we go to the to the e_entry and then typecast the segment into _start method and call it
+
+How to run --> Go to upload.starter
+	       make clean
+	       make
+	       ./bin/launch ./test/fib
+	       make clean
+		  
