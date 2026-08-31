@@ -62,11 +62,13 @@ void load_and_run_elf(char* exe) {
   //    and then copy the segment content
 
   void *virtual_mem=mmap(NULL,ptr_phdr->p_memsz,PROT_READ | PROT_WRITE | PROT_EXEC,MAP_PRIVATE | MAP_ANONYMOUS,-1,0); 
-  if(virtual_mem ==  MAP_FAILED) 
+  if(virtual_mem ==  MAP_FAILED)
+  // check if memory allocation failed 
   {
       perror("mmap failed");
       exit(1);
   }
+  // jump to the spot inside ELF binary where the code is
   lseek_res=lseek(fd, ptr_phdr->p_offset, SEEK_SET);
   if(lseek_res<0)
   {
@@ -74,6 +76,7 @@ void load_and_run_elf(char* exe) {
       exit(1);
   }
 
+  //copy the program code from disc to allocted memory
   read_res=read(fd, virtual_mem, ptr_phdr->p_memsz);
   if (read_res<0){
     printf("Error reading the file\n");
