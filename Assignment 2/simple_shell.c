@@ -203,22 +203,53 @@ int execute_pipeline(char *line, char *original_line) {
     return 1;
 }
 
-void shell_loop(){
-    int status;
-    do{
-        printf("iiitd@group5:~$");
-        char* command=read_user_input();
-        status=launch_command();
-    }while(status);
+void handle_sigint(int sig) {
+    (void)sig;
+    printf("\n\n=================================================================\n");
+    printf("               SIMPLESHELL EXECUTION METRICS HISTORY             \n");
+    printf("=================================================================\n");
+    printf("%-5s | %-25s | %-8s | %-20s | %-12s\n", "No.", "Command", "PID", "Start Time", "Duration(ms)");
+    printf("-----------------------------------------------------------------\n");
+
+    for (int i = 0; i < history_count; i++) {
+        printf("%-5d | %-25.25s | %-8d | %-20s | %-12.2f\n",
+               i + 1,
+               history[i].command,
+               history[i].pid,
+               history[i].start_time_str,
+               history[i].duration_ms);
+    }
+    printf("=================================================================\n");
+    printf("Exiting SimpleShell. Goodbye!\n");
+    exit(0);
 }
 
-int launch (char *command) {
-    int status;
-    status = create_process_and_run(command);
-    return status;
+void shell_loop(void) {
+    char *line;
+    int status = 1;
+
+    signal(SIGINT, handle_sigint);
+
+    do {
+        printf("iiitd@group5:~$ ");
+        fflush(stdout);
+        line = read_user_input();
+
+        if (strlen(line) > 0) {
+            char line_copy[MAX_LINE];
+            char original_line[MAX_LINE];
+            strcpy(line_copy, line);
+            strcpy(original_line, line);
+
+            status = execute_pipeline(line_copy, original_line);
+        }
+        free(line);
+    } while (status);
 }
 
-int main(int argc, char **argc){
+int main(int argc, char **argv) {
+    (void)argc;
+    (void)argv;
     shell_loop();
     return 0;
 }
