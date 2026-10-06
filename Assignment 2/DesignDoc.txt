@@ -1,0 +1,72 @@
+# Design Document: SimpleShell
+
+Course--->CSE 231 - Operating System  
+Assignment---->Assignment-2 (Section-A)  
+Group ID---->group5  
+GitHub Repository(Private)---->https://github.com/archit25091-a11y/OS-Assignment  
+
+
+## 1. Group Member Contributions
+
+Archit Verma(2025091) | archit25091-a11y
+Implemented input reading (`read_user_input`), line parsing (`parse_line`), single command execution (`execute_command`), and history array management. |
+
+
+Aaradhy Tiwari(2025008) | Shootingmania
+Implemented pipeline execution (`execute_pipeline`), pipe chaining logic (`pipe`, `dup2`), signal handling for `Ctrl+C` (`SIGINT`), and main shell loop. |
+
+
+
+## 2. SimpleShell Design & Implementation
+
+SimpleShell works using an infinite loop (`do-while`) that reads, parses, and executes commands:
+
+1. Reading Input (`read_user_input`):
+   - Uses `getline()` to read the full line from standard input.
+   - Removes trailing newline (`\n`) and carriage return (`\r`) characters.
+
+2. Parsing Arguments (`parse_line`):
+   - Uses `strtok()` with space and whitespace delimiters (`" \t\r\n\a"`) to split user input into separate arguments (`args[]`).
+
+3. Executing Commands (`execute_command`):
+   - Checks if the command is `history`. If yes, it prints past commands without fork.
+   - For other commands, it calls `fork()` to create a child process and uses `execvp()` to run the command.
+   - The parent process uses `waitpid()` to wait for the child to finish.
+
+4. Handling Pipes (`execute_pipeline`):
+   - Splits input by the pipe symbol (`|`).
+   - Creates required pipes using `pipe()`.
+   - Uses `dup2()` in child processes to connect standard output of one command to standard input of the next.
+   - Parent closes pipe ends and waits using `wait()`.
+
+5. History & Termination Metrics (`handle_sigint`):
+   - Tracks command string, Process ID (PID), execution start time, and total run duration (in milliseconds using `clock_gettime`).
+   - When the user presses `Ctrl+C`, the `SIGINT` signal handler prints a detailed history metrics table and exits the shell safely.
+
+
+
+## 3. Limitations of SimpleShell
+
+The following features/commands are not supported by SimpleShell due to design choices:
+
+1. Commands with Quoted Strings (e.g., `grep "hello world"`)
+   The parser splits tokens purely by spaces using `strtok()`. It does not parse quote marks, so words inside quotes get broken into separate arguments.
+
+2. Directory Changing (`cd`):
+   `cd` must be executed by the main shell process using the `chdir()` system call. Running `cd` via `fork()` + `execvp()` only changes the directory inside the short-lived child process.
+
+3. Input/Output Redirection (`>`, `<`):
+   The parser does not handle file redirection symbols or open files for standard input/output redirection.
+
+4. Background Execution (`&`):
+   The shell is designed to wait synchronously for every child process to finish before returning to the prompt.
+
+
+
+## 4. How to Compile and Run
+
+# Compilation
+gcc -Wall -g -o simple_shell simple_shell.c
+
+# Execution
+./simple_shell
