@@ -22,7 +22,6 @@ typedef struct{
 CommandHistory history[MAX_HISTORY];
 int history_count=0;
 
-
 void shell_loop();
 char* read_user_input();
 int launch(char* command);
@@ -43,17 +42,17 @@ char* read_user_input(){
             exit(EXIT_FAILURE);
         }
     }
-    line[strcspn(line,"\n")=0];
+    line[strcspn(line,"\r\n")] = 0;
     return line;
 }
 
 //to parse command into arguments
 int parse_line(char *line,char **args){
     int position=0;
-    char *token=strtok(line,"\t\r\n\a");
+    char *token = strtok(line, " \t\r\n\a");
     while(token!=NULL){
         args[position++]=token;
-        token=strtok(NULL,"\t\r\n\a");
+        token=strtok(NULL," \t\r\n\a");
     }
     args[position]=NULL;
     return position;
@@ -68,7 +67,7 @@ int execute_command(char **args,char *full_cmd_str){
 
     if(strcmp(args[0],"history")==0){
         printf("\n--Command History--\n");
-        for(int i=0;;i<history_count;i++){
+        for(int i=0;i<history_count;i++){
             printf("%d. %s\n",i+1,history[i].command);
         
         }
@@ -79,7 +78,7 @@ int execute_command(char **args,char *full_cmd_str){
             history[history_count].pid=getpid();
             strncpy(history[history_count].start_time_str,"N/A",63);
             history[history_count].duration_ms=0.0;
-            history_count++;1
+            history_count++;
         }
         return 1;
     }
