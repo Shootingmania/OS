@@ -57,3 +57,40 @@ static struct queue ready_q;     /* processes waiting for a CPU          */
 static struct queue running_q;   /* processes running in this time slice */
 static int ncpu_g;
 
+/* Make a queue able to hold `slots` elements. A ring buffer needs one spare
+ * cell to tell "full" from "empty", hence capacity = slots + 1. */
+static bool queue_init(struct queue *q, int slots){
+    q->head = q->tail = q->curr = 0;
+    q->capacity = slots + 1;
+    q->table = calloc(q->capacity, sizeof *q->table);
+    return q->table != NULL;
+}
+ 
+static void queue_destroy(struct queue *q){
+    free(q->table);
+    q->table = NULL;
+}
+ 
+static bool queue_empty(struct queue *q){
+    return q->head == q->tail; 
+}
+ 
+static int next_head(struct queue *q){
+    if (q->head == q->capacity - 1) {
+        return 0;
+    }else{
+        return q->head + 1;
+    }
+}
+ 
+static int next_tail(struct queue *q){
+    if(q->tail == q->capacity - 1){
+        return 0;
+    }else{
+        return q->tail+1;
+    }
+}
+ 
+static bool queue_full(struct queue *q){
+    return next_tail(q) == q->head; 
+}
