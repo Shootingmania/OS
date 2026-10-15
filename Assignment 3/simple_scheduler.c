@@ -94,3 +94,29 @@ static int next_tail(struct queue *q){
 static bool queue_full(struct queue *q){
     return next_tail(q) == q->head; 
 }
+
+/* Insert at the REAR. Returns false on overflow. */
+static bool enqueue(struct queue *q, struct Process *proc){
+    if (queue_full(q)) {
+        fprintf(stderr, "scheduler: queue overflow\n");
+        return false;
+    }
+    q->table[q->tail] = proc;
+    q->tail = next_tail(q);
+    q->curr++;
+    return true;
+}
+ 
+//Remove from the FRONT and return it (NULL if the queue is empty).
+static struct Process *dequeue(struct queue *q){
+    if (queue_empty(q)) return NULL;
+    struct Process *proc = q->table[q->head];
+    q->head = next_head(q);
+    q->curr--;
+    return proc;
+}
+
+// i-th element counted from the front (0 <= i < q->curr), without removing
+static struct Process *queue_at(struct queue *q, int i){
+    return q->table[(q->head + i) % q->capacity];
+}
