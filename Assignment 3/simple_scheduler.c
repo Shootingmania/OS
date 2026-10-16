@@ -120,3 +120,59 @@ static struct Process *dequeue(struct queue *q){
 static struct Process *queue_at(struct queue *q, int i){
     return q->table[(q->head + i) % q->capacity];
 }
+
+static void lock(void){
+    while (sem_wait(&table->mutex) == -1){
+        if (errno != EINTR){
+            perror("sem_wait"); exit(1); 
+        }
+    }
+}
+ 
+static void unlock(void){
+    if (sem_post(&table->mutex) == -1){
+        perror("sem_post"); exit(1); 
+    }
+}
+
+static char proc_state(int pid){
+    char path[64], buf[512];
+    snprintf(path, sizeof path, "/proc/%d/stat", pid);
+    FILE *f = fopen(path, "r");
+    if (!f) return 0;
+    size_t n = fread(buf, 1, sizeof buf - 1, f);
+    fclose(f);
+    buf[n] = '\0';
+    char *rp = strrchr(buf, ')');     // command name may contain spaces
+    if (!rp || rp[1] != ' ') return 0;
+    return rp[2];
+}
+ 
+static bool is_alive(int pid){
+    char s = proc_state(pid);
+    return s != 0 && s != 'Z' && s != 'X';
+}
+ 
+static void finish_job(struct Process *p){
+    p->completed = true;
+    p->queue = false;
+    p->completion_time = p->execution_time + p->wait_time;
+    if (p->completion_time == 0) p->completion_time = 1;  // min 1 x TSLICE
+}
+ 
+static void sleep_until(struct timespec *t){
+    int r;
+    while ((r = clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, t, NULL)) != 0) {
+        if (r != EINTR){
+            errno = r; perror("clock_nanosleep"); exit(1); 
+        }
+    }
+}
+ 
+static void add_ms(struct timespec *t, int ms){
+    t->tv_sec  += ms / 1000;
+    t->tv_nsec += (long)(ms % 1000) * 1000000L;
+    if (t->tv_nsec >= 1000000000L){
+        t->tv_sec++; t->tv_nsec -= 1000000000L; 
+    }
+}
