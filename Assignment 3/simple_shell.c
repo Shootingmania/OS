@@ -150,70 +150,134 @@ void handle_sigint(int sig) {
 
 
 
-//main shell command loop
-void shell_loop(void){
-      signal(SIGINT,handle_sigint);
+void shell_loop(void) {
+      signal(SIGINT, handle_sigint);
 
-      while(1){
+      while (1) {
             printf("iiitd@group5:~$ ");
             fflush(stdout);
-            
-            char *line=read_user_input();
-            if(line==NULL){
-                  handle_sigint(SIGINT);
+
+            char *line = read_user_input();
+            if (line == NULL) { // User pressed Ctrl+D
+            handle_sigint(SIGINT);
             }
-      }
 
-      if(strlen(line)>0){
-            char *args[MAX_ARGS];
-            int num_args=parse_line(line,args);
+            if (strlen(line) > 0) {
+                  char *args[MAX_ARGS];
+                  int num_args = parse_line(line, args);
 
-            if(args[0]!=NULL){
-                  if(strcmp(args[0],"submit")==0){
-                        if(num_args<2){
-                              printf("Usage: submit ./executable\n");
-                        }else{
-                              lock_table();
-                              if(table->history_count>=MAX_HISTORY){
-                                    printf("SimpleShell: Job queue full\n");
-                                    unlock_table();
-                                    free(line);
-                                    continue;
+                  if (args[0] != NULL) {
+                        if (strcmp(args[0], "submit") == 0) {
+                              if (num_args < 2) {
+                                    printf("Usage: submit ./executable\n");
+                              } else {
+                                    lock_table();
+                                    if (table->history_count >= MAX_HISTORY) {
+                                          printf("SimpleShell: Job queue full\n");
+                                          unlock_table();
+                                          free(line);
+                                          continue;
                               }
-                        }
-                        int idx=table->history_count++;
-                        unlock_table();
-
-                        pid_t pid=fork();
-                        if(pid==0){
-
-                              char *job_args[]={args[1],NULL};
-                              if(execvp(job_args[0],job_args)==-1){
-                                    perror("SimpleShell:Job execution failed");
-                              }
-                              exit(EXIT_FAILURE);
-                        }ekse if(pid>0){
-                              lock_table();
-                              struct Process *p = &table->history[idx];
-                              p->pid = pid;
-                              strncpy(p->command, args[1], MAX_SIZE);
-                              p->command[MAX_SIZE] = '\0';
-                              p->execution_time = 0;
-                              p->wait_time = 0;
-                              p->completion_time = 0;
-                              p->queue = false;
-                              p->completed = false;
-                              p->submit = true; // Mark ready for scheduler picking
+                              int idx = table->history_count++;
                               unlock_table();
 
-                              printf("[Job Submitted] PID: %d | Executable: %s\n", pid, args[1]); 
-                        }else {
-                              perror("SimpleShell: Fork failed");
+                              pid_t pid = fork();
+                              if (pid==0) {
+                                    char *job_args[]={args[1], NULL};
+                                    if (execvp(job_args[0], job_args) == -1) {
+                                          perror("SimpleShell: Job execution failed");
+                                    }
+                                    exit(EXIT_FAILURE);
+                              }else if(pid > 0) {
+                                    lock_table();
+                                    struct Process *p = &table->history[idx];
+                                    p->pid = pid;
+                                    strncpy(p->command, args[1], MAX_SIZE);
+                                    p->command[MAX_SIZE] = '\0';
+                                    p->execution_time = 0;
+                                    p->wait_time = 0;
+                                    p->completion_time = 0;
+                                    p->queue = false;
+                                    p->completed = false;
+                                    p->submit = true; // Mark ready for scheduler picking
+                                    unlock_table();
+
+                                    printf("[Job Submitted] PID: %d | Executable: %s\n", pid, args[1]);
+                              }else{
+                                    perror("SimpleShell: Fork failed");
+                              }
                         }
                   }else{
-                        printf("SimpleShell:Unknown command. Only 'submit ./executable' is supported.\n");
+                        printf("SimpleShell: Unknown command. Only 'submit ./executable' is supported.\n");
                   }
             }
-            free(line);
       }
+      free(line); // Safely free allocated memory on every iteration
+      }
+}
+
+
+int main(int argc, char **argv){
+      if(argc<3){
+            fprintf(stderr,"Usage: %s <NCPU> <TSLICE_MS>\n", argv[0]);
+            return EXIT_FAILURE;
+      }
+      int ncpu=atoi(argv[1]);
+      int tslice=atoi(argv[2]);
+
+      if(ncpu<=0 || tslice <=0){
+            fprintf(stderr,"SimpleShell: NCPU and TSLICE must be positive.\n");
+            return EXIT_FAILURE;
+      }
+
+
+      //creating shared memory
+      shm_unlink(SHM_NAME);
+      shm_fd=shm_open(SHM_NAME,O_CREAT | O_RDWR,0666);
+      if (shm_fd==-1) {
+            perror("SimpleShell: shm_open failed");
+            return EXIT_FAILURE;
+      }
+
+      if (ftruncate(shm_fd,sizeof(struct history_struct))==-1){
+            perror("SimpleShell: ftruncate failed");
+            return EXIT_FAILURE;
+      }
+
+      table=mmap(NULL,sizeof(struct history_struct),PROT_READ | PROT_WRITE,MAP_SHARED,shm_fd,0);
+      if (table==MAP_FAILED) {
+            perror("SimpleShell: mmap failed");
+            return EXIT_FAILURE;
+      }
+      close(shm_fd);
+
+      //initialising shared memory
+      memset(table,0,sizeof(struct history_struct));
+      table->ncpu=ncpu;
+      table->tslice=tslice;
+      table->term=0;
+      table->sched_done=0;
+
+      if (sem_init(&table->mutex,1,1)==-1) { 
+            perror("SimpleShell: sem_init failed");
+            return EXIT_FAILURE;
+      }
+
+      //launch SimpleScheduler Daemon as a separate process
+      pid_t sched_pid=fork();
+      if (sched_pid==0){
+            char *sched_args[] = {"./simple_scheduler", NULL};
+            execvp(sched_args[0], sched_args);
+            perror("SimpleShell: Failed to launch ./simple_scheduler");
+            exit(EXIT_FAILURE);
+      }else if(sched_pid < 0){
+            perror("SimpleShell:Failed to fork scheduler daemon");
+            return EXIT_FAILURE;
+      }
+
+      usleep(100000); // 100ms pause to ensure daemon mapping completes
+
+      shell_loop();
+
+      return 0;
 }
