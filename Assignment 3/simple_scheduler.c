@@ -231,3 +231,54 @@ static bool can_terminate(void){
             return false;
     return true;
 }
+
+int main(void)
+{
+    // The daemon must survive Ctrl+C aimed at the shell; shell tells us to quit through table->term instead of a signal.
+    signal(SIGINT, SIG_IGN);
+ 
+    int fd = shm_open(SHM_NAME, O_RDWR, 0666);
+    if (fd == -1) { perror("shm_open"); return 1; }
+    table = mmap(NULL, sizeof(struct history_struct), PROT_READ | PROT_WRITE,
+                 MAP_SHARED, fd, 0);
+    if (table == MAP_FAILED) { perror("mmap"); close(fd); return 1; }
+    close(fd);                        // mapping stays valid
+ 
+    ncpu_g = table->ncpu;
+    int tslice = table->tslice;
+    if (ncpu_g <= 0 || tslice <= 0) {
+        fprintf(stderr, "scheduler: invalid NCPU (%d) or TSLICE (%d)\n",
+                ncpu_g, tslice);
+        return 1;
+    }
+ 
+    // Ready queue can hold every job the table can ever contain; the running queue holds at most NCPU jobs.
+    if (!queue_init(&ready_q, MAX_HISTORY) || !queue_init(&running_q, ncpu_g)) {
+        perror("calloc");
+        return 1;
+    }
+ 
+    // Single background instance, regardless of NCPU.
+    if (daemon(1, 1) == -1) { perror("daemon"); return 1; }
+ 
+    struct timespec next;
+    clock_gettime(CLOCK_MONOTONIC, &next);
+    for (;;) {
+        add_ms(&next, tslice);
+        sleep_until(&next);           // off the CPU until the slice ends
+ 
+        lock();
+        schedule_tick();
+        if (can_terminate()) {
+            table->sched_done = 1;    // shell may now print the statistics
+            unlock();
+            break;
+        }
+        unlock();
+    }
+ 
+    queue_destroy(&running_q);
+    queue_destroy(&ready_q);
+    munmap(table, sizeof(struct history_struct));
+    return 0;                         // shell owns/destroys the semaphore
+}
