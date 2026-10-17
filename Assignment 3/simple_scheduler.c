@@ -176,3 +176,58 @@ static void add_ms(struct timespec *t, int ms){
         t->tv_sec++; t->tv_nsec -= 1000000000L; 
     }
 }
+
+static void schedule_tick(void)
+{
+    struct Process *p;
+ 
+    //Everybody still waiting in the ready queue waited one full slice.
+    for (int i = 0; i < ready_q.curr; i++)
+        queue_at(&ready_q, i)->wait_time++;
+ 
+    //Stop the jobs that were running; finished ones are retired, the rest go to the REAR of the ready queue.
+    while ((p = dequeue(&running_q)) != NULL){
+        p->execution_time++;
+        if (!is_alive(p->pid)) {
+            finish_job(p);
+        } else if (kill(p->pid, SIGSTOP) == -1) {
+            if (errno == ESRCH) finish_job(p);
+            else perror("kill(SIGSTOP)");
+        } else {
+            enqueue(&ready_q, p);
+        }
+    }
+ 
+    //Newly submitted jobs join the rear. A job is only admitted once it has actually stopped itself (state 'T'), so SIGCONT can never be lost by arriving before the job reached raise(SIGSTOP). */
+    for (int i = 0; i < table->history_count; i++) {
+        p = &table->history[i];
+        if (!p->submit || p->completed || p->queue) continue;
+        char s = proc_state(p->pid);
+        if (s == 'T') {
+            if (enqueue(&ready_q, p)) p->queue = true;
+        } else if (s == 0 || s == 'Z' || s == 'X') {
+            finish_job(p);            /* died before it was ever scheduled */
+        }                             /* else: not stopped yet, retry later */
+    }
+ 
+    //Dispatch up to NCPU jobs from the FRONT of the ready queue.
+    while (running_q.curr < ncpu_g && !queue_empty(&ready_q)) {
+        p = dequeue(&ready_q);
+        if (!is_alive(p->pid)) { finish_job(p); continue; }
+        if (kill(p->pid, SIGCONT) == -1) {
+            if (errno == ESRCH) { finish_job(p); continue; }
+            perror("kill(SIGCONT)");
+        }
+        enqueue(&running_q, p);
+    }
+}
+ 
+//True when the shell asked us to quit AND every submitted job is done.
+static bool can_terminate(void){
+    if (!table->term) return false;
+    if (!queue_empty(&ready_q) || !queue_empty(&running_q)) return false;
+    for (int i = 0; i < table->history_count; i++)
+        if (table->history[i].submit && !table->history[i].completed)
+            return false;
+    return true;
+}
