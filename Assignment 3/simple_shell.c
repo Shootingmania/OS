@@ -86,3 +86,71 @@ int parse_line(char *line, char **args) {
     args[position] = NULL;
     return position;
 }
+
+//main shell command loop
+void shell_loop(void){
+      signal(SIGINT,handle_sigint);
+
+      while(1){
+            printf("iiitd@group5:~$ ");
+            fflush(stdout);
+            
+            char *line=read_user_input();
+            if(line==NULL){
+                  handle_sigint(SIGINT);
+            }
+      }
+
+      if(strlen(line)>0){
+            char *args[MAX_ARGS];
+            int num_args=parse_line(line,args);
+
+            if(args[0]!=NULL){
+                  if(strcmp(args[0],"submit")==0){
+                        if(num_args<2){
+                              printf("Usage: submit ./executable\n");
+                        }else{
+                              lock_table();
+                              if(table->history_count>=MAX_HISTORY){
+                                    printf("SimpleShell: Job queue full\n");
+                                    unlock_table();
+                                    free(line);
+                                    continue;
+                              }
+                        }
+                        int idx=table->history_count++;
+                        unlock_table();
+
+                        pid_t pid=fork();
+                        if(pid==0){
+
+                              char *job_args[]={args[1],NULL};
+                              if(execvp(job_args[0],job_args)==-1){
+                                    perror("SimpleShell:Job execution failed");
+                              }
+                              exit(EXIT_FAILURE);
+                        }ekse if(pid>0){
+                              lock_table();
+                              struct Process *p = &table->history[idx];
+                              p->pid = pid;
+                              strncpy(p->command, args[1], MAX_SIZE);
+                              p->command[MAX_SIZE] = '\0';
+                              p->execution_time = 0;
+                              p->wait_time = 0;
+                              p->completion_time = 0;
+                              p->queue = false;
+                              p->completed = false;
+                              p->submit = true; // Mark ready for scheduler picking
+                              unlock_table();
+
+                              printf("[Job Submitted] PID: %d | Executable: %s\n", pid, args[1]); 
+                        }else {
+                              perror("SimpleShell: Fork failed");
+                        }
+                  }else{
+                        printf("SimpleShell:Unknown command. Only 'submit ./executable' is supported.\n");
+                  }
+            }
+            free(line);
+      }
+}
