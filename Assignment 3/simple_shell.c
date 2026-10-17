@@ -87,6 +87,69 @@ int parse_line(char *line, char **args) {
     return position;
 }
 
+
+
+//displaying final scheduler metrics
+static void print_metrics(void) {
+    printf("\n=================================================================================\n");
+    printf("                       SIMPLESCHEDULER EXECUTION METRICS                         \n");
+    printf("=================================================================================\n");
+    printf("%-5s | %-20s | %-8s | %-18s | %-12s\n", 
+           "No.", "Command", "PID", "Completion(TSLICE)", "Wait(TSLICE)");
+    printf("---------------------------------------------------------------------------------\n");
+
+    lock_table();
+    for (int i = 0; i < table->history_count; i++) {
+        struct Process *p = &table->history[i];
+        if (p->submit) {
+            printf("%-5d | %-20.20s | %-8d | %-18lu | %-12lu\n",
+                   i + 1,
+                   p->command,
+                   p->pid,
+                   p->completion_time,
+                   p->wait_time);
+        }
+    }
+    unlock_table();
+
+    printf("=================================================================================\n");
+}
+
+
+void handle_sigint(int sig) {
+      (void)sig;
+      printf("\n[SimpleShell] Exit signal received. Waiting for remaining jobs to finish...\n");
+
+      lock_table();
+      table->term = 1; // Signal scheduler daemon to shut down once queue is clear
+      unlock_table();
+
+      // Block until scheduler confirms all submitted jobs are finished
+      while (1) {
+            lock_table();
+            int done = table->sched_done;
+            unlock_table();
+
+            if (done) break;
+            usleep(50000); // Poll every 50ms
+      }
+
+      // Print final job completion table
+      print_metrics();
+
+
+      sem_destroy(&table->mutex);
+      munmap(table, sizeof(struct history_struct));
+      if (shm_fd != -1) {
+            shm_unlink(SHM_NAME);
+      }
+
+      printf("Exiting SimpleShell. Goodbye!\n");
+      exit(0);
+}
+
+
+
 //main shell command loop
 void shell_loop(void){
       signal(SIGINT,handle_sigint);
