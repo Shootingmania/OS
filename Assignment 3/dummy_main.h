@@ -11,6 +11,9 @@ int main(int argc, char **argv) {
     /* Stop execution immediately upon start until SimpleScheduler sends SIGCONT */
     raise(SIGSTOP);
 
+    printf("\n");
+    fflush(stdout);
+    
     int ret = dummy_main(argc, argv);
     return ret;
 }
