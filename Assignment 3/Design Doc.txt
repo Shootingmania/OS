@@ -55,3 +55,23 @@ SimpleScheduler is a single daemon that sleeps between time slices and does all 
 5. Termination:
     ◦ When term is set and every job is finished, sets sched_done = 1 and exits.
 
+4. Compilation & Execution Instructions
+
+4.1 Cleaning the Workspace
+Before compiling, clean any existing binaries, object files, or build artifacts to ensure a fresh compilation:
+    make clean
+
+Compile the main system components (simple-shell and simple-scheduler) along with the test workload executables (test_job1, test_job2, test_job_long, and test_job_quick) using the Makefile:
+    make
+
+Launch simple-shell by supplying two positional command-line arguments: the number of available CPU cores (NCPU) and the Round-Robin time slice duration in milliseconds (TSLICE_MS).
+    ./simple-shell <NCPU> <TSLICE_MS>
+
+Once inside the interactive SimpleShell prompt, submit background jobs using the submit keyword followed by the target executable path:
+    iiitd@group5:~$ submit ./test_job1
+    iiitd@group5:~$ submit ./test_job2
+    iiitd@group5:~$ submit ./test_job_long
+    iiitd@group5:~$ submit ./test_job_quick
+
+To evaluate rapid job submission without manual typing latency, pipe a series of submit commands directly into simple-shell:
+    (echo "submit ./test_job1"; echo "submit ./test_job2"; echo "submit ./test_job_long"; sleep 5) | ./simple-shell 2 1000
