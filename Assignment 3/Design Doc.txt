@@ -1,0 +1,57 @@
+# Design Document: SimpleSchedular
+
+Course--->CSE 231 - Operating System  
+Assignment---->Assignment-2 (Section-A)  
+Group ID---->group5  
+GitHub Repository(Private)---->https://github.com/Shootingmania/OS-Assignment/tree/main/Assignment%203
+
+
+ Group Member Contributions
+
+Archit Verma(2025091) | archit25091-a11y
+Implemented simple shell and makefiles
+
+
+Aaradhy Tiwari(2025008) | Shootingmania
+Implemented simple scheduler 
+
+
+SimpleShell Design & Implementation
+
+SimpleShell works using an infinite loop that reads, parses, and executes commands. It also owns the shared memory that holds the job table:
+1. Startup (main):
+    ◦ Reads NCPU and TSLICE from the command line.
+    ◦ Creates the shared-memory job table (shm_open, ftruncate, mmap) and a process-shared semaphore.
+    ◦ Forks and execs ./simple-scheduler.
+2. Reading and Parsing (read_user_input, parse_line):
+    ◦ Uses getline() to read the line and strtok() to split it into args[].
+3. Submitting a Job (submit ./a.out):
+    ◦ Checks that the file is executable and that fewer than 75 jobs exist.
+    ◦ Calls fork() and execvp(); the job stops itself (via dummy_main.h) until the scheduler starts it.
+    ◦ Stores the pid and command in the table under the semaphore, then sets submit = true.
+4. Child Cleanup (handle_sigchld):
+    ◦ Uses waitpid(-1, WNOHANG) to reap finished jobs.
+5. Termination and Metrics (handle_sigint):
+    ◦ On Ctrl+C or Ctrl+D, sets term = 1 and waits for the scheduler to set sched_done.
+    ◦ Prints the name, PID, completion time and wait time (in TSLICE units) of every job, then destroys the semaphore and shared memory.
+
+SimpleScheduler Design & Implementation
+
+SimpleScheduler is a single daemon that sleeps between time slices and does all its work in one pass (a tick) at the end of each TSLICE:
+1. Startup (main):
+    ◦ Maps shm, reads NCPU and TSLICE, ignores SIGINT, and calls daemon() once.
+    ◦ Sleeps with clock_nanosleep on an absolute deadline, so there is no busy waiting.
+2. Queues (struct queue, enqueue, dequeue):
+    ◦ Uses two FIFO ring buffers, ready and running, that store pointers into the shared job table.
+    ◦ Jobs enter at the rear and leave from the front (round robin).
+3. One Tick (schedule_tick), under the semaphore:
+    ◦ Adds one slice of wait time to every job in the ready queue.
+    ◦ Stops running jobs with SIGSTOP, adds one execution slice, and moves unfinished jobs to the rear.
+    ◦ Adds newly submitted jobs once they have stopped themselves.
+    ◦ Takes up to NCPU jobs from the front and starts them with SIGCONT.
+4. Finished Jobs (proc_state):
+    ◦ The scheduler is not the parent of the jobs, so it reads /proc/<pid>/stat; a missing entry or state Z means finished.
+    ◦ Completion time is execution slices plus wait slices, never less than 1.
+5. Termination:
+    ◦ When term is set and every job is finished, sets sched_done = 1 and exits.
+
