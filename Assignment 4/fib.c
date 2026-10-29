@@ -1,9 +1,9 @@
 int fib(int n) {
-  if(n<2) return n;
-  else return fib(n-1)+fib(n-2);
+    if (n <= 0) return 0;
+    if (n == 1) return 1;
+    return fib(n - 1) + fib(n - 2);
 }
 
-int _start() {
-	int val = fib(40);
-	return val;
+int _start(void) {
+    return fib(10); // Returns 55
 }

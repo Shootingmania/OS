@@ -1,6 +1,12 @@
-#include "loader.h"
 #include <signal.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <elf.h>
 
 #define PAGE_SIZE 4096UL
 #define PAGE_ALIGN_DOWN(x) ((x) & ~(PAGE_SIZE - 1))
@@ -175,4 +181,16 @@ void load_and_run_elf(char* exe) {
   printf("Total page faults: %lu\n", page_faults);
   printf("Total page allocations: %lu\n", page_allocs);
   printf("Total internal fragmentation: %.2f KB\n", frag_bytes / 1024.0);
- 
+}
+
+int main(int argc, char **argv) {
+    if (argc != 2) {
+        printf("Usage: %s <ELF Executable>\n", argv[0]);
+        exit(EXIT_FAILURE);
+    }
+
+    load_and_run_elf(argv[1]);
+    loader_cleanup();
+
+    return 0;
+}

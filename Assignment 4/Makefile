@@ -1,10 +1,8 @@
 CC = gcc
 CFLAGS = -Wall -Wextra -g -m32
-TEST_FLAGS = -m32 -nostdlib -nostartfiles -fno-pie
+TEST_FLAGS = -m32 -nostdlib -nostartfiles -fno-pie -Wl,-Ttext-segment=0x10000000
 
-# Default targets
 all: loader sum fib
-
 
 loader: loader.c
 	$(CC) $(CFLAGS) loader.c -o loader
@@ -12,10 +10,8 @@ loader: loader.c
 sum: sum.c
 	$(CC) $(TEST_FLAGS) sum.c -o sum
 
-
 fib: fib.c
 	$(CC) $(TEST_FLAGS) fib.c -o fib
-
 
 clean:
 	rm -f loader sum fib *.o

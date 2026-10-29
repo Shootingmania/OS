@@ -1,9 +1,14 @@
 #define SIZE 1024
-int __attribute__((aligned(4096))) A[SIZE] = {0};
+
+int A[SIZE] __attribute__((aligned(4096)));
 int sum = 0;
-int __start() {
-      for(int i = 0; i < SIZE; i++) A[i] = 2;
-      for(int i = 0; i < SIZE; i++)
-            sum += A[i];
-      return sum;
+
+int _start(void) {
+    for (int i = 0; i < SIZE; i++) {
+        A[i] = 2;
+    }
+    for (int i = 0; i < SIZE; i++) {
+        sum += A[i];
+    }
+    return sum;
 }
