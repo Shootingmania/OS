@@ -1,0 +1,53 @@
+**Assignment 4: SimpleSmartLoader (Demand Paging Loader)**
+      Course: Operating Systems
+
+      Team Information
+            1.Archit Verma 2025091 (archit25091-a11y)
+            2.Aaradhy Tiwari 2025008 (Shootingmania)
+
+1. Project Overview
+      SimpleSmartLoader is a demand-paging ELF binary loader written in C.
+      Instead of loading all program segments into memory upfront, the loader jumps directly to the target executable's _start() entrypoint.
+      When an unmapped virtual memory address is accessed, a SIGSEGV page fault is trapped. 
+      The loader then dynamically allocates a single 4KB page using mmap() and copies the necessary data using pread().
+
+
+2. Execution Flow
+      Setup (load_and_run_elf):
+      Opens the ELF executable and parses headers (Elf32_Ehdr, Elf32_Phdr).
+      Pre-allocates memory for page tracking pointers to avoid calling malloc() inside the signal handler.
+      Registers segv_handler for SIGSEGV using sigaction(SA_SIGINFO).
+      Jumps directly to _start().
+
+      Page Fault Handling (segv_handler):
+            Captures the faulting address via info->si_addr.
+            Aligns the address down to the nearest 4KB boundary (PAGE_ALIGN_DOWN).
+            Allocates 1 page at that virtual address using mmap(MAP_FIXED | MAP_ANONYMOUS).
+            Reads binary data into the page using signal-safe pread().
+            Tracks total page faults, allocations, and internal fragmentation.
+      
+      Cleanup (loader_cleanup):
+            Calls munmap() on all allocated pages.
+            Frees allocated metadata arrays and closes file descriptors.
+
+3. Execution Metrics & Results
+
+      Test 1: ./sum
+      Return Value: 2048
+      Page Faults: 3
+      Page Allocations: 3
+      Internal Fragmentation: 7.91 KB
+
+      Test 2: ./fib
+      Return Value: 55
+      Page Faults: 1
+      Page Allocations: 1
+      Internal Fragmentation: 3.90 KB
+
+4. How to Run
+      # Compile loader and test files
+      make clean && make
+
+      # Run test cases
+      ./loader ./sum
+      ./loader ./fib
