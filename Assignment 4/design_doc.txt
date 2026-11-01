@@ -1,53 +1,121 @@
-**Assignment 4: SimpleSmartLoader (Demand Paging Loader)**
-      Course: Operating Systems
+Assignment 4: SimpleSmartLoader (Demand Paging Loader)
+Course: CSE 231 Operating Systems
 
-      Team Information
-            1.Archit Verma 2025091 (archit25091-a11y)
-            2.Aaradhy Tiwari 2025008 (Shootingmania)
+Team Information
+      1. Archit Verma 2025091 (archit25091-a11y)
+      2. Aaradhy Tiwari 2025008 (Shootingmania)
 
-1. Project Overview
-      SimpleSmartLoader is a demand-paging ELF binary loader written in C.
-      Instead of loading all program segments into memory upfront, the loader jumps directly to the target executable's _start() entrypoint.
-      When an unmapped virtual memory address is accessed, a SIGSEGV page fault is trapped. 
-      The loader then dynamically allocates a single 4KB page using mmap() and copies the necessary data using pread().
+Private GitHub Repository: https://github.com/Shootingmania/OS-Assignment/tree/main/Assignment%204
 
 
-2. Execution Flow
-      Setup (load_and_run_elf):
-      Opens the ELF executable and parses headers (Elf32_Ehdr, Elf32_Phdr).
-      Pre-allocates memory for page tracking pointers to avoid calling malloc() inside the signal handler.
-      Registers segv_handler for SIGSEGV using sigaction(SA_SIGINFO).
-      Jumps directly to _start().
+1. Contribution of Each Member
+      Archit Verma (2025091):
+             ELF parsing/setup, mmap/pread logic,Testing
 
-      Page Fault Handling (segv_handler):
-            Captures the faulting address via info->si_addr.
-            Aligns the address down to the nearest 4KB boundary (PAGE_ALIGN_DOWN).
-            Allocates 1 page at that virtual address using mmap(MAP_FIXED | MAP_ANONYMOUS).
-            Reads binary data into the page using signal-safe pread().
-            Tracks total page faults, allocations, and internal fragmentation.
-      
-      Cleanup (loader_cleanup):
-            Calls munmap() on all allocated pages.
-            Frees allocated metadata arrays and closes file descriptors.
+      Aaradhy Tiwari (2025008):
+            page fault handler (segv_handler), statistics, Makefiles, design doc
 
-3. Execution Metrics & Results
 
-      Test 1: ./sum
-      Return Value: 2048
-      Page Faults: 3
-      Page Allocations: 3
-      Internal Fragmentation: 7.91 KB
+2. Project Overview
+SimpleSmartLoader is a demand-paging loader for 32-bit ELF executables (no glibc
+references), implemented as a shared library (lib_simpleloader.so) that is
+called by a launcher program.
 
-      Test 2: ./fib
-      Return Value: 55
-      Page Faults: 1
-      Page Allocations: 1
-      Internal Fragmentation: 3.90 KB
+Unlike SimpleLoader (Assignment-1), which mmap'd and copied the entrypoint
+segment upfront, SimpleSmartLoader does not map any segment before execution.
+It jumps directly to the executable's _start() address. Since that memory does
+not exist yet, the CPU raises a SIGSEGV. As the faulting address is valid (it
+belongs to a PT_LOAD segment) the SIGSEGV is treated as a page fault: the loader
+maps ONE 4KB page at that address, copies the relevant file contents into it and
+returns from the handler, after which the faulting instruction is re-executed
+and the program resumes without being terminated.
 
-4. How to Run
-      # Compile loader and test files
+3. Project Structure
+      loader/loader.c    : SimpleSmartLoader implementation (lib_simpleloader.so)
+      loader/loader.h    : Provided header (unchanged)
+      launcher/launch.c  : Validates the ELF (magic, 32-bit class), calls
+                           load_and_run_elf() and then loader_cleanup()
+      test/fib.c, sum.c  : Test programs (built with -m32 -no-pie -nostdlib)
+      Makefile (top)     : Builds loader, launcher and tests in order; places
+                           lib_simpleloader.so and launch in bin/
+
+4. Execution Flow
+Launcher (launch.c):
+      Checks the input file is a valid 32-bit ELF, then calls load_and_run_elf()
+      and finally loader_cleanup().
+
+Setup (load_and_run_elf):
+      1. Opens the ELF file and reads Elf32_Ehdr and the Elf32_Phdr table
+         (all read/malloc results are checked; the file must be ET_EXEC).
+      2. Computes an upper bound on the number of pages that can be mapped
+         (from all PT_LOAD segments) and pre-allocates the array that tracks
+         mapped pages. This is done up front because malloc() must not be
+         called inside a signal handler.
+      3. Registers segv_handler for SIGSEGV using sigaction(SA_SIGINFO).
+      4. Typecasts e_entry to a function pointer and calls _start() directly.
+         No mmap is done before this point.
+      5. After _start() returns, prints the return value and the statistics.
+
+Page Fault Handling (segv_handler):
+      1. Reads the faulting address from si->si_addr and increments the page
+         fault counter.
+      2. Verifies the address lies inside some PT_LOAD segment
+         (p_vaddr <= addr < p_vaddr + p_memsz). Otherwise it is a genuine
+         invalid access and the loader reports an error and exits.
+      3. Aligns the address down to a 4KB boundary (PAGE_ALIGN_DOWN).
+      4. Maps exactly one page using
+         mmap(page, 4096, PROT_READ|PROT_WRITE|PROT_EXEC,
+              MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED, -1, 0).
+         MAP_FIXED is required because the executable is linked for fixed
+         virtual addresses, so the page must appear exactly there.
+      5. Fills the page using pread() from every PT_LOAD segment that overlaps
+         the page (two segments may share a page). Only the file-backed part
+         (p_filesz) is copied; the remainder (p_memsz > p_filesz, i.e. .bss)
+         stays zero because anonymous pages are zero-filled. pread() is used
+         because it is async-signal-safe and does not change the file offset.
+      6. Updates statistics (page allocations and internal fragmentation).
+      A segment larger than 4KB is therefore loaded page by page: virtual
+      memory is contiguous but each page is brought in by its own page fault.
+
+Cleanup (loader_cleanup):
+      Calls munmap() on every page mapped by the handler, frees the tracking
+      array, ehdr and phdr, and closes the file descriptor.
+
+
+5. Statistics Reported
+      Page faults            : number of SIGSEGVs handled by segv_handler.
+      Page allocations       : number of 4KB pages mapped with mmap.
+      Internal fragmentation : for every allocated page, the bytes not covered
+                               by any PT_LOAD segment (4096 - bytes of the page
+                               that belong to a segment), summed and printed
+                               in KB.
+
+
+6. Execution Metrics & Results
+      Test 1: ./bin/launch ./test/sum
+            Return Value: 2048
+            Page Faults: 3
+            Page Allocations: 3
+            Internal Fragmentation: 7.89 KB
+            (pages touched: code page, page holding array A, page holding sum)
+
+      Test 2: ./bin/launch ./test/fib
+            Return Value: 102334155   (fib(40))
+            Page Faults: 1
+            Page Allocations: 1
+            Internal Fragmentation: 3.89 KB
+            (entire program fits in a single code page)
+
+      Results are identical on every run: the test programs are non-PIE, so
+      addresses are fixed, and each page faults exactly once.
+
+
+7. How to Build and Run
       make clean && make
 
       # Run test cases
-      ./loader ./sum
-      ./loader ./fib
+      ./bin/launch ./test/sum
+      ./bin/launch ./test/fib
+
+      # Clean
+      make clean
