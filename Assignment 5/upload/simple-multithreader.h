@@ -17,7 +17,22 @@ struct ThreadArg {
   int tid;                         // id of this thread in [0, numThreads)
 };
 
+// Pthread entry point: just runs the body for this thread id.
+static void *thread_entry(void *p) {
+  ThreadArg *arg = static_cast<ThreadArg *>(p);
+  (*arg->body)(arg->tid);
+  return NULL;
+}
 
+//Splits [low, high) into numThreads nearly-equal contiguous chunks (remainder iterations are spread over the first chunks) and returns the sub-range [start, end) owned by thread 'tid'. May be empty.
+static void get_chunk(int low, int high, int numThreads, int tid,
+                      int &start, int &end) {
+  int total = high - low;
+  int base = total / numThreads;
+  int rem = total % numThreads;
+  start = low + tid * base + std::min(tid, rem);
+  end = start + base + (tid < rem ? 1 : 0);
+}
 
 int user_main(int argc, char **argv);
 
