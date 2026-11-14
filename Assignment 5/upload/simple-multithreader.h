@@ -10,6 +10,17 @@
 
 int user_main(int argc, char **argv);
 
+
+//Argument handed to each worker Pthread.
+struct ThreadArg {
+  std::function<void(int)> *body;  // work to run, takes the thread id
+  int tid;                         // id of this thread in [0, numThreads)
+};
+
+
+
+int user_main(int argc, char **argv);
+
 /* Demonstration on how to pass lambda as parameter.
  * "&&" means r-value reference. You may read about it online.
  */
