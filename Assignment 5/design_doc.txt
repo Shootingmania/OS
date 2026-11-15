@@ -1,1 +1,117 @@
+CSE 231 (Section A) - Assignment-5: SimpleMultithreader
+DESIGN DOCUMENT
 
+Group ID : 5
+Members  : Archit Verma (2025091), Aaradhy Tiwari (2025008)
+
+----------------------------------------------------------------
+1. CONTRIBUTION OF EACH MEMBER
+----------------------------------------------------------------
+Archit Verma (2025091):
+  - ThreadArg, thread_entry and run_parallel (thread creation,
+    joining and execution-time measurement)
+  - Testing with vector.cpp and matrix.cpp, performance runs
+  - Design document
+
+Aaradhy Tiwari (2025008):
+  - get_chunk, check_args and both parallel_for functions
+  - Creating and maintaining the private GitHub repository
+  - Code comments and documentation
+
+----------------------------------------------------------------
+2. SIMPLEMULTITHREADER IMPLEMENTATION
+----------------------------------------------------------------
+Everything is in the header file simple-multithreader.h. Both
+parallel_for versions (1-D and 2-D) use the same shared helper
+functions, so no code is repeated.
+
+Components:
+  - ThreadArg: struct passed to each Pthread. It stores a pointer
+    to the work function (body) and the thread id (tid).
+  - thread_entry: the Pthread start routine. It calls body(tid).
+  - get_chunk: splits the range [low, high) into numThreads
+    nearly equal contiguous chunks and returns the sub-range
+    [start, end) for a given tid. The first (total % numThreads)
+    threads get one extra iteration. A chunk can be empty when
+    there are more threads than iterations.
+  - check_args: reports an error and exits if numThreads < 1 or
+    high < low.
+  - run_parallel: creates the threads, runs the work and joins
+    them, and prints the total execution time.
+
+How one parallel_for call works:
+  1. check_args validates numThreads and the loop bounds.
+  2. A function body(tid) is built. It calls get_chunk to find its
+     range and runs the user's lambda over that range.
+  3. run_parallel records the start time.
+  4. It creates numThreads-1 Pthreads (tid 1 to numThreads-1) using
+     pthread_create.
+  5. The calling (main) thread runs body(0) itself, so the total
+     number of threads is exactly numThreads including main.
+  6. The main thread calls pthread_join on every created thread, so
+     all Pthreads finish before parallel_for returns.
+  7. The memory is freed and the total time is printed:
+     [SimpleMultithreader] parallel_for with N thread(s) took X ms
+
+1-D parallel_for(low, high, lambda, numThreads):
+  Each thread runs lambda(i) for every i in its chunk of
+  [low, high).
+
+2-D parallel_for(low1, high1, low2, high2, lambda, numThreads):
+  The outer loop (i) is split among the threads using get_chunk.
+  Each thread runs the whole inner loop (j from low2 to high2) for
+  each of its rows, calling lambda(i, j).
+
+Requirements followed:
+  - Only Pthreads are used (no std::thread or std::async).
+  - No thread pool: new Pthreads are created for every call and
+    terminate before the call returns.
+  - Exactly numThreads threads run, including the main thread.
+  - Execution time is printed for every parallel_for call.
+  - Error checking: invalid numThreads, invalid range, and failure
+    of pthread_create or pthread_join (message printed, program
+    exits). The Pthreads already created are joined first.
+  - vector.cpp and matrix.cpp are used without any change.
+
+----------------------------------------------------------------
+3. HOW TO COMPILE AND RUN
+----------------------------------------------------------------
+Requirements: Linux (or WSL), g++ and GNU make.
+
+Place simple-multithreader.h, vector.cpp, matrix.cpp and Makefile
+in the same folder, then:
+
+Compile:
+  make
+  (This builds both programs using:
+   g++ -O3 -std=c++11 -o <name> <name>.cpp -lpthread)
+
+Run:
+  ./vector <numThreads> [size]
+  ./matrix <numThreads> [size]
+
+  numThreads : number of threads to use (default 2)
+  size       : problem size (optional)
+               vector default = 48000000 elements
+               matrix default = 1024 (1024 x 1024 matrices)
+
+Examples:
+  ./vector 2
+  ./matrix 4
+  ./matrix 4 512
+
+Expected output (example for ./vector 2):
+  ====== Welcome to Assignment-5 of the CSE231(A) ======
+  [SimpleMultithreader] parallel_for with 2 thread(s) took 47.0388 ms
+  Test Success
+  ====== Hope you enjoyed CSE231(A) ======
+
+./matrix prints one "took" line for each of its three parallel_for
+calls (initialisation, multiplication, cleanup) and then
+"Test Success." for the verified result.
+Compare the time of ./vector 1 and ./vector 2 to see the speedup.
+
+----------------------------------------------------------------
+4. GITHUB REPOSITORY (private)
+----------------------------------------------------------------
+https://github.com/Shootingmania/OS-Assignment
